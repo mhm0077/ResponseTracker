@@ -1,0 +1,78 @@
+@page
+@model ResponseTracker.Areas.Admin.Pages.Surveys.IndexModel
+@{
+    ViewData["Title"] = "نظرسنجی‌ها";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="mb-0"><i class="bi bi-list-check me-2"></i>نظرسنجی‌ها</h4>
+    <a href="/Admin/Surveys/Create" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>نظرسنجی جدید</a>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th>عنوان</th>
+                    <th>تعداد سوال</th>
+                    <th>وضعیت</th>
+                    <th>تاریخ ایجاد</th>
+                    <th>عملیات</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.Surveys)
+                {
+                    <tr>
+                        <td>@s.Id</td>
+                        <td>
+                            <strong>@s.Title</strong>
+                            @if (!string.IsNullOrEmpty(s.Description))
+                            {
+                                <br /><small class="text-muted">@s.Description</small>
+                            }
+                        </td>
+                        <td><span class="badge bg-secondary">@s.Questions.Count سوال</span></td>
+                        <td>
+                            @if (s.IsActive)
+                            {
+                                <span class="badge bg-success">فعال</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">غیرفعال</span>
+                            }
+                        </td>
+                        <td><small>@s.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</small></td>
+                        <td>
+                            <a href="/Admin/Surveys/Edit?id=@s.Id" class="btn btn-sm btn-outline-primary me-1">
+                                <i class="bi bi-pencil"></i> ویرایش
+                            </a>
+                            <a href="/Admin/Surveys/Questions?surveyId=@s.Id" class="btn btn-sm btn-outline-info me-1">
+                                <i class="bi bi-question-circle"></i> سوال‌ها (@s.Questions.Count)
+                            </a>
+                            <a href="/Admin/Surveys/Results?surveyId=@s.Id" class="btn btn-sm btn-outline-warning me-1">
+                                <i class="bi bi-bar-chart"></i> نتایج
+                            </a>
+                            <a href="/Admin/Invitations?surveyId=@s.Id" class="btn btn-sm btn-outline-success me-1">
+                                <i class="bi bi-send"></i> دعوت‌نامه
+                            </a>
+                            <form method="post" asp-page-handler="Delete" asp-route-id="@s.Id" class="d-inline"
+                                  onsubmit="return confirm('آیا مطمئن هستید؟')">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Surveys.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">هیچ نظرسنجی‌ای ثبت نشده</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

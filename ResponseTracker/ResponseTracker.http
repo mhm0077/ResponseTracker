@@ -1,0 +1,6 @@
+@ResponseTracker_HostAddress = http://localhost:5243
+
+GET {{ResponseTracker_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -1,0 +1,247 @@
+@page "/s/{token}"
+@model ResponseTracker.Pages.S.IndexModel
+@using ResponseTracker.Domain.Entities
+@{
+    Layout = null;
+    var totalQ = Model.Survey?.Questions.Count ?? 0;
+}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>نظرسنجی</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" />
+    <style>
+        * { box-sizing: border-box; }
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; font-family: Tahoma, sans-serif; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .survey-wrapper { width: 100%; max-width: 580px; }
+
+        /* هدر */
+        .survey-header { background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); border-radius: 16px 16px 0 0; padding: 24px; color: white; }
+        .survey-header h4 { margin: 0 0 4px; font-size: 1.3rem; }
+        .survey-header .meta { font-size: .85rem; opacity: .85; }
+
+        /* progress bar */
+        .progress-wrap { background: rgba(255,255,255,0.15); padding: 0 24px; }
+        .progress { height: 6px; border-radius: 0; background: rgba(255,255,255,0.2); }
+        .progress-bar { background: #fff; border-radius: 3px; transition: width .4s ease; }
+        .step-indicator { color: white; font-size: .8rem; padding: 6px 24px; opacity: .8; background: rgba(255,255,255,0.1); }
+
+        /* سوال */
+        .question-panel { background: white; border-radius: 0 0 16px 16px; padding: 28px 24px; min-height: 300px; display: flex; flex-direction: column; }
+        .question-text { font-size: 1.1rem; font-weight: 600; color: #1e293b; margin-bottom: 20px; }
+        .question-text .required { color: #ef4444; margin-right: 4px; }
+
+        /* گزینه‌ها */
+        .option-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 2px solid #e2e8f0; border-radius: 10px; cursor: pointer; margin-bottom: 10px; transition: all .2s; user-select: none; }
+        .option-item:hover { border-color: #818cf8; background: #f5f3ff; }
+        .option-circle { width: 20px; height: 20px; border: 2px solid #cbd5e1; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all .2s; }
+        .option-checkbox .option-circle { border-radius: 5px; }
+        /* وقتی input چک شده باشه، label بعدیش رنگ میگیره */
+        input[type=radio]:checked + .option-item,
+        input[type=checkbox]:checked + .option-item { border-color: #6366f1; background: #eef2ff; }
+        input[type=radio]:checked + .option-item .option-circle { border-color: #6366f1; background: #6366f1; }
+        input[type=radio]:checked + .option-item .option-circle::after { content: ''; width: 8px; height: 8px; background: white; border-radius: 50%; display: block; }
+        input[type=checkbox]:checked + .option-item .option-circle { border-color: #6366f1; background: #6366f1; }
+        input[type=checkbox]:checked + .option-item .option-circle::after { content: '✓'; font-size: 11px; color: white; display: flex; align-items: center; justify-content: center; }
+
+        /* ستاره */
+        .star-rating { display: flex; gap: 8px; justify-content: center; padding: 10px 0; }
+        .star-rating .star { font-size: 2.5rem; cursor: pointer; color: #e2e8f0; transition: all .15s; line-height: 1; }
+        .star-rating .star.active { color: #f59e0b; transform: scale(1.1); }
+        .star-labels { display: flex; justify-content: space-between; font-size: .75rem; color: #94a3b8; padding: 0 4px; }
+
+        /* textarea */
+        .form-control:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,.15); }
+
+        /* دکمه‌ها */
+        .nav-buttons { display: flex; gap: 10px; margin-top: auto; padding-top: 20px; }
+        .btn-prev { background: #f1f5f9; color: #475569; border: none; border-radius: 10px; padding: 12px 24px; cursor: pointer; font-family: Tahoma; }
+        .btn-prev:hover { background: #e2e8f0; }
+        .btn-next { background: #6366f1; color: white; border: none; border-radius: 10px; padding: 12px 28px; cursor: pointer; font-family: Tahoma; flex: 1; font-size: 1rem; transition: background .2s; }
+        .btn-next:hover { background: #4f46e5; }
+        .btn-next:disabled { background: #c7d2fe; cursor: not-allowed; }
+
+        /* انیمیشن */
+        .question-panel { animation: slideIn .3s ease; }
+        @@keyframes slideIn { from { opacity:0; transform: translateX(-20px); } to { opacity:1; transform: translateX(0); } }
+
+        /* صفحات وضعیت */
+        .status-page { background: white; border-radius: 0 0 16px 16px; padding: 48px 24px; text-align: center; }
+        .status-icon { font-size: 4rem; margin-bottom: 16px; }
+    </style>
+</head>
+<body>
+<div class="survey-wrapper">
+
+    @if (Model.AlreadyUsed)
+    {
+        <div class="survey-header"><h4>نظرسنجی</h4></div>
+        <div class="status-page">
+            <div class="status-icon">✅</div>
+            <h5>این نظرسنجی قبلاً تکمیل شده</h5>
+            <p class="text-muted">از مشارکت شما ممنونیم.</p>
+        </div>
+    }
+    else if (Model.IsExpired)
+    {
+        <div class="survey-header"><h4>نظرسنجی</h4></div>
+        <div class="status-page">
+            <div class="status-icon">⏰</div>
+            <h5>لینک منقضی شده است</h5>
+            <p class="text-muted">این لینک دیگر معتبر نیست.</p>
+        </div>
+    }
+    else if (Model.Submitted)
+    {
+        <div class="survey-header"><h4>@Model.Survey?.Title</h4></div>
+        <div class="status-page">
+            <div class="status-icon">🎉</div>
+            <h5>ممنون از نظر شما!</h5>
+            <p class="text-muted">پاسخ‌های شما با موفقیت ثبت شد.</p>
+        </div>
+    }
+    else if (Model.Survey is null)
+    {
+        <div class="survey-header"><h4>نظرسنجی</h4></div>
+        <div class="status-page">
+            <div class="status-icon">❌</div>
+            <h5>لینک معتبر نیست</h5>
+        </div>
+    }
+    else
+    {
+        <!-- هدر -->
+        <div class="survey-header">
+            <h4>@Model.Survey.Title</h4>
+            @if (!string.IsNullOrEmpty(Model.Survey.CustomerName))
+            {
+                <div class="meta">
+                    @Model.Survey.CustomerName عزیز
+                    @if (!string.IsNullOrEmpty(Model.Survey.PurchaseInfo))
+                    { <text> — @Model.Survey.PurchaseInfo</text> }
+                </div>
+            }
+        </div>
+
+        <!-- progress -->
+        <div class="progress-wrap pt-2">
+            <div class="progress">
+                <div class="progress-bar" id="progressBar" style="width: @(100 / totalQ)%"></div>
+            </div>
+        </div>
+        <div class="step-indicator">
+            سوال <span id="currentStep">1</span> از @totalQ
+        </div>
+
+        <!-- سوال‌ها -->
+        <form method="post" id="surveyForm">
+            @for (int i = 0; i < Model.Survey.Questions.Count; i++)
+            {
+                var q = Model.Survey.Questions[i];
+                <div class="question-panel" id="question-@i" style="@(i > 0 ? "display:none" : "")">
+                    <div class="question-text">
+                        @q.Text
+                        @if (q.IsRequired) { <span class="required">*</span> }
+                    </div>
+
+                    @if (q.Type == QuestionType.SingleChoice)
+                    {
+                        <div class="options-group">
+                        @foreach (var opt in q.Options)
+                        {
+                            var inputId = $"opt_{opt.Id}";
+                            <input type="radio" name="answers[@i].optionId" value="@opt.Id"
+                                   id="@inputId" class="d-none" @(q.IsRequired ? "required" : "") />
+                            <label class="option-item" for="@inputId">
+                                <div class="option-circle"></div>
+                                <span>@opt.Text</span>
+                            </label>
+                        }
+                        </div>
+                        <input type="hidden" name="answers[@i].questionId" value="@q.Id" />
+                    }
+                    else if (q.Type == QuestionType.MultipleChoice)
+                    {
+                        <div class="options-group">
+                        @foreach (var opt in q.Options)
+                        {
+                            var inputId = $"chk_{opt.Id}";
+                            <input type="checkbox" name="answers[@i].optionId" value="@opt.Id"
+                                   id="@inputId" class="d-none" />
+                            <label class="option-item option-checkbox" for="@inputId">
+                                <div class="option-circle"></div>
+                                <span>@opt.Text</span>
+                            </label>
+                        }
+                        </div>
+                        <input type="hidden" name="answers[@i].questionId" value="@q.Id" />
+                    }
+                    else if (q.Type == QuestionType.StarRating)
+                    {
+                        <div class="star-rating" id="stars-@i">
+                            @for (int s = 1; s <= 5; s++)
+                            {
+                                <span class="star" data-value="@s" onclick="setStar(@i, @s)">★</span>
+                            }
+                        </div>
+                        <div class="star-labels"><span>خیلی بد</span><span>عالی</span></div>
+                        <input type="hidden" name="answers[@i].textValue" id="starVal-@i" />
+                        <input type="hidden" name="answers[@i].questionId" value="@q.Id" />
+                    }
+                    else
+                    {
+                        <textarea name="answers[@i].textValue" class="form-control" rows="4"
+                                  placeholder="پاسخ خود را بنویسید..."
+                                  @(q.IsRequired ? "required" : "")></textarea>
+                        <input type="hidden" name="answers[@i].questionId" value="@q.Id" />
+                    }
+
+                    <div class="nav-buttons">
+                        @if (i > 0)
+                        {
+                            <button type="button" class="btn-prev" onclick="goTo(@(i-1), @totalQ)">← قبلی</button>
+                        }
+                        @if (i < totalQ - 1)
+                        {
+                            <button type="button" class="btn-next" onclick="goTo(@(i+1), @totalQ)">بعدی ←</button>
+                        }
+                        else
+                        {
+                            <button type="submit" class="btn-next">ارسال پاسخ‌ها ✓</button>
+                        }
+                    </div>
+                </div>
+            }
+        </form>
+    }
+</div>
+
+<script>
+    let current = 0;
+
+    function goTo(idx, total) {
+        document.getElementById('question-' + current).style.display = 'none';
+        document.getElementById('question-' + idx).style.display = 'flex';
+        current = idx;
+        document.getElementById('currentStep').textContent = idx + 1;
+        document.getElementById('progressBar').style.width = ((idx + 1) / total * 100) + '%';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+
+    function setStar(qIdx, value) {
+        const container = document.getElementById('stars-' + qIdx);
+        const stars = container.querySelectorAll('.star');
+        stars.forEach((s, i) => s.classList.toggle('active', i < value));
+        document.getElementById('starVal-' + qIdx).value = value;
+    }
+
+    function updateOption(input) {
+        const label = input.closest('.option-item');
+        if (label) { selectOption(label); }
+    }
+</script>
+</body>
+</html>

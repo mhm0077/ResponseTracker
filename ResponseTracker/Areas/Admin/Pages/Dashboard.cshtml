@@ -1,0 +1,223 @@
+@page
+@model ResponseTracker.Areas.Admin.Pages.DashboardModel
+@{
+    ViewData["Title"] = "داشبورد";
+}
+
+<!-- کارت‌های آماری -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-3">
+        <div class="card p-3 text-center">
+            <div style="font-size:2rem;color:#6366f1">@Model.TotalSurveys</div>
+            <div class="text-muted small mt-1">نظرسنجی</div>
+        </div>
+    </div>
+    <div class="col-sm-3">
+        <div class="card p-3 text-center">
+            <div style="font-size:2rem;color:#10b981">@Model.TotalInvitations</div>
+            <div class="text-muted small mt-1">دعوت‌نامه ارسالی</div>
+        </div>
+    </div>
+    <div class="col-sm-3">
+        <div class="card p-3 text-center">
+            <div style="font-size:2rem;color:#f59e0b">@Model.TotalResponses</div>
+            <div class="text-muted small mt-1">پاسخ دریافتی</div>
+        </div>
+    </div>
+    <div class="col-sm-3">
+        <div class="card p-3 text-center">
+            <div style="font-size:2rem;color:#ef4444">@Model.CompletionRate%</div>
+            <div class="text-muted small mt-1">نرخ تکمیل</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- نمودار دایره‌ای وضعیت دعوت‌نامه‌ها -->
+    <div class="col-lg-4">
+        <div class="card p-3">
+            <h6 class="mb-3"><i class="bi bi-pie-chart me-2"></i>وضعیت دعوت‌نامه‌ها</h6>
+            <canvas id="statusChart" height="220"></canvas>
+        </div>
+    </div>
+
+    <!-- نمودار میله‌ای پاسخ به ازای هر نظرسنجی -->
+    <div class="col-lg-8">
+        <div class="card p-3">
+            <h6 class="mb-3"><i class="bi bi-bar-chart me-2"></i>پاسخ‌ها به ازای هر نظرسنجی</h6>
+            <canvas id="surveyChart" height="120"></canvas>
+        </div>
+    </div>
+
+    <!-- آخرین پاسخ‌ها -->
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header bg-white fw-bold d-flex justify-content-between">
+                <span><i class="bi bi-clock-history me-2"></i>آخرین پاسخ‌ها</span>
+                <span class="badge bg-success" id="liveCount" style="display:none!important">🔴 زنده</span>
+            </div>
+            <div id="responsesList">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr><th>نام</th><th>نظرسنجی</th><th>زمان</th></tr>
+                    </thead>
+                    <tbody id="responsesBody">
+                        @foreach (var r in Model.RecentResponses)
+                        {
+                            <tr>
+                                <td>@(r.RespondentName ?? "ناشناس")</td>
+                                <td><small>@r.SurveyTitle</small></td>
+                                <td><small class="text-muted">@r.SubmittedAt.ToLocalTime().ToString("HH:mm - MM/dd")</small></td>
+                            </tr>
+                        }
+                        @if (!Model.RecentResponses.Any())
+                        {
+                            <tr id="emptyRow"><td colspan="3" class="text-center text-muted py-3">هنوز پاسخی ثبت نشده</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- اعلان‌ها -->
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+                <span>
+                    <i class="bi bi-bell me-2"></i>اعلان‌ها
+                    @if (Model.UnreadCount > 0)
+                    {
+                        <span class="badge bg-danger ms-1" id="notifBadge">@Model.UnreadCount جدید</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-danger ms-1 d-none" id="notifBadge">جدید</span>
+                    }
+                </span>
+                @if (Model.Notifications.Any(n => !n.IsRead))
+                {
+                    <form method="post" asp-page-handler="MarkAllRead">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-check-all me-1"></i>خواندن همه
+                        </button>
+                    </form>
+                }
+            </div>
+            <div id="notifList" style="max-height:350px;overflow-y:auto">
+                @if (!Model.Notifications.Any())
+                {
+                    <div class="text-center text-muted py-4 small" id="notifEmpty">
+                        <i class="bi bi-bell-slash fs-4 d-block mb-2"></i>
+                        هنوز اعلانی ثبت نشده
+                    </div>
+                }
+                @foreach (var n in Model.Notifications)
+                {
+                    <div class="p-3 border-bottom @(!n.IsRead ? "bg-light" : "")">
+                        <div class="d-flex align-items-start gap-2">
+                            <span style="font-size:1.3rem">@(!n.IsRead ? "🔔" : "🔕")</span>
+                            <div>
+                                <div class="@(!n.IsRead ? "fw-bold" : "text-muted")">@n.Message</div>
+                                <small class="text-muted">@n.SubMessage — @n.CreatedAt.ToLocalTime().ToString("HH:mm - MM/dd")</small>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@7.0.12/dist/browser/signalr.min.js"></script>
+<script>
+    // --- Chart: وضعیت دعوت‌نامه‌ها ---
+    new Chart(document.getElementById('statusChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['تکمیل شده', 'در انتظار', 'منقضی'],
+            datasets: [{
+                data: [@Model.UsedCount, @Model.PendingCount, @Model.ExpiredCount],
+                backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            cutout: '65%'
+        }
+    });
+
+    // --- Chart: پاسخ به ازای نظرسنجی ---
+    new Chart(document.getElementById('surveyChart'), {
+        type: 'bar',
+        data: {
+            labels: [@Html.Raw(string.Join(",", Model.SurveyStats.Select(s => $"\"{s.Title}\"")))],
+            datasets: [{
+                label: 'تعداد پاسخ',
+                data: [@string.Join(",", Model.SurveyStats.Select(s => s.ResponseCount))],
+                backgroundColor: '#818cf8',
+                borderRadius: 6
+            }]
+        },
+        options: {
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+    });
+
+    // --- SignalR: اعلان real-time ---
+    const connection = new signalR.HubConnectionBuilder()
+        .withUrl("/hubs/survey")
+        .withAutomaticReconnect()
+        .build();
+
+    connection.on("NewResponse", (data) => {
+        // نوتیف
+        document.getElementById('notifEmpty')?.remove();
+        document.getElementById('notifBadge').style.display = 'inline';
+        const notifList = document.getElementById('notifList');
+        const time = new Date().toLocaleTimeString('fa-IR');
+        const div = document.createElement('div');
+        div.className = 'p-3 border-bottom';
+        div.style.animation = 'fadeIn .4s ease';
+        div.innerHTML = `<div class="d-flex align-items-start gap-2">
+            <span style="font-size:1.5rem">🔔</span>
+            <div>
+                <strong>${data.respondentName}</strong> نظرسنجی را تکمیل کرد
+                <div class="text-muted small">${data.surveyTitle} — ${time}</div>
+            </div>
+        </div>`;
+        notifList.prepend(div);
+
+        // اضافه کردن به جدول آخرین پاسخ‌ها
+        document.getElementById('emptyRow')?.remove();
+        const tbody = document.getElementById('responsesBody');
+        const tr = document.createElement('tr');
+        tr.style.animation = 'fadeIn .4s ease';
+        tr.style.background = '#f0fdf4';
+        tr.innerHTML = `<td>${data.respondentName}</td><td><small>${data.surveyTitle}</small></td><td><small class="text-muted">${time}</small></td>`;
+        tbody.prepend(tr);
+        setTimeout(() => tr.style.background = '', 3000);
+    });
+
+    connection.start()
+        .then(() => {
+            console.log("✅ SignalR connected");
+            connection.invoke("JoinAdminGroup");
+            document.getElementById('liveCount').style.setProperty('display', 'inline', 'important');
+        })
+        .catch(err => {
+            console.error("❌ SignalR error:", err);
+        });
+
+    connection.onreconnected(() => {
+        connection.invoke("JoinAdminGroup");
+    });
+</script>
+<style>
+    @@keyframes fadeIn { from { opacity:0; transform:translateY(-10px); } to { opacity:1; transform:translateY(0); } }
+</style>
+}

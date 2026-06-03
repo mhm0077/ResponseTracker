@@ -1,0 +1,136 @@
+@page
+@model ResponseTracker.Areas.Admin.Pages.Surveys.QuestionsModel
+@using ResponseTracker.Domain.Entities
+@{
+    ViewData["Title"] = "مدیریت سوال‌ها";
+}
+
+<div class="mb-3">
+    <a href="/Admin/Surveys" class="text-muted text-decoration-none"><i class="bi bi-arrow-right me-1"></i>بازگشت به نظرسنجی‌ها</a>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="mb-0">@Model.Survey!.Title</h4>
+        <small class="text-muted">مدیریت سوال‌ها</small>
+    </div>
+    <span class="badge @(Model.Survey.IsActive ? "bg-success" : "bg-secondary") fs-6">
+        @(Model.Survey.IsActive ? "فعال" : "غیرفعال")
+    </span>
+</div>
+
+<div class="row g-4">
+    <!-- لیست سوال‌های موجود -->
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header bg-white fw-bold">
+                <i class="bi bi-list-ol me-2"></i>سوال‌های فعلی (@Model.Survey.Questions.Count)
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.Survey.Questions.Any())
+                {
+                    <div class="text-center text-muted py-5">هنوز سوالی ثبت نشده</div>
+                }
+                @foreach (var q in Model.Survey.Questions.OrderBy(x => x.Order))
+                {
+                    <div class="border-bottom p-3">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="flex-grow-1">
+                                <span class="badge bg-light text-dark border me-2">@q.Order</span>
+                                <strong>@q.Text</strong>
+                                @if (q.IsRequired)
+                                {
+                                    <span class="text-danger ms-1">*</span>
+                                }
+                                <br />
+                                <small class="text-muted ms-4">
+                                    @switch (q.Type)
+                                    {
+                                        case QuestionType.SingleChoice: <text><i class="bi bi-check-circle"></i> تک‌انتخابی</text>; break;
+                                        case QuestionType.MultipleChoice: <text><i class="bi bi-check2-square"></i> چندانتخابی</text>; break;
+                                        case QuestionType.Text: <text><i class="bi bi-text-left"></i> متنی</text>; break;
+                                        case QuestionType.StarRating: <text>⭐ امتیازدهی</text>; break;
+                                    }
+                                </small>
+                            </div>
+                            <form method="post" asp-page-handler="DeleteQuestion" asp-route-questionId="@q.Id"
+                                  onsubmit="return confirm('سوال حذف شود؟')">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+
+                        @if (q.Options.Any())
+                        {
+                            <div class="mt-2 ms-4">
+                                @foreach (var o in q.Options.OrderBy(x => x.Order))
+                                {
+                                    <span class="badge bg-light text-dark border me-1 mb-1">@o.Text</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- فرم افزودن سوال جدید -->
+    <div class="col-lg-5">
+        <div class="card p-3">
+            <h6 class="mb-3"><i class="bi bi-plus-circle me-2"></i>افزودن سوال جدید</h6>
+            <form method="post" asp-page-handler="AddQuestion" id="addQuestionForm">
+                <input type="hidden" name="SurveyId" value="@Model.Survey.Id" />
+
+                <div class="mb-3">
+                    <label class="form-label">متن سوال <span class="text-danger">*</span></label>
+                    <input name="QuestionText" class="form-control" placeholder="سوال خود را بنویسید..." required />
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col">
+                        <label class="form-label">نوع سوال</label>
+                        <select name="QuestionType" class="form-select" id="questionTypeSelect">
+                            <option value="1">تک‌انتخابی</option>
+                            <option value="2">چندانتخابی</option>
+                            <option value="3">متنی آزاد</option>
+                            <option value="4">⭐ امتیازدهی (1-5)</option>
+                        </select>
+                    </div>
+                    <div class="col">
+                        <label class="form-label">ترتیب</label>
+                        <input name="Order" type="number" class="form-control" value="@(Model.Survey.Questions.Count + 1)" min="1" />
+                    </div>
+                </div>
+
+                <div class="form-check mb-3">
+                    <input name="IsRequired" type="checkbox" class="form-check-input" id="isRequiredCheck" checked value="true" />
+                    <label class="form-check-label" for="isRequiredCheck">اجباری</label>
+                </div>
+
+                <!-- گزینه‌ها — فقط برای تک/چندانتخابی -->
+                <div id="optionsSection">
+                    <label class="form-label">گزینه‌ها <span class="text-muted small">(هر خط یک گزینه)</span></label>
+                    <textarea name="OptionsText" id="optionsText" class="form-control" rows="4"
+                              placeholder="گزینه اول&#10;گزینه دوم&#10;گزینه سوم"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 mt-3">
+                    <i class="bi bi-plus-lg me-1"></i>افزودن سوال
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const typeSelect = document.getElementById('questionTypeSelect');
+    const optionsSection = document.getElementById('optionsSection');
+
+    typeSelect.addEventListener('change', () => {
+        optionsSection.style.display = (typeSelect.value === '3' || typeSelect.value === '4') ? 'none' : 'block';
+    });
+</script>
+}

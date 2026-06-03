@@ -1,0 +1,72 @@
+@page
+@model ResponseTracker.Areas.Admin.Pages.Surveys.ResultsModel
+@{
+    ViewData["Title"] = "نتایج نظرسنجی";
+}
+
+<div class="mb-3">
+    <a href="/Admin/Surveys" class="text-muted text-decoration-none"><i class="bi bi-arrow-right me-1"></i>بازگشت</a>
+</div>
+
+@if (Model.Results is null)
+{
+    <div class="alert alert-warning">نظرسنجی یافت نشد.</div>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="mb-0">@Model.Results.Title</h4>
+            <small class="text-muted">نتایج نظرسنجی</small>
+        </div>
+        <span class="badge bg-primary fs-6">
+            <i class="bi bi-people me-1"></i>@Model.Results.TotalResponses پاسخ‌دهنده
+        </span>
+    </div>
+
+    @if (Model.Results.TotalResponses == 0)
+    {
+        <div class="card p-5 text-center text-muted">
+            <i class="bi bi-inbox fs-1 mb-3"></i>
+            <p>هنوز کسی پاسخ نداده است.</p>
+        </div>
+    }
+    else
+    {
+        @for (int i = 0; i < Model.Results.Questions.Count; i++)
+        {
+            var q = Model.Results.Questions[i];
+            <div class="card mb-3">
+                <div class="card-header bg-white">
+                    <span class="badge bg-secondary me-2">@(i + 1)</span>
+                    <strong>@q.Text</strong>
+                </div>
+                <div class="card-body">
+                    @if (q.Options.Any())
+                    {
+                        @foreach (var opt in q.Options)
+                        {
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span>@opt.Text</span>
+                                    <span class="text-muted">@opt.Count پاسخ (@opt.Percentage%)</span>
+                                </div>
+                                <div class="progress" style="height:22px">
+                                    <div class="progress-bar" role="progressbar"
+                                         style="width:@opt.Percentage%"
+                                         aria-valuenow="@opt.Percentage" aria-valuemin="0" aria-valuemax="100">
+                                        @if (opt.Percentage > 10) { <text>@opt.Percentage%</text> }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    }
+                    @if (q.TextAnswerCount > 0)
+                    {
+                        <p class="text-muted mb-0"><i class="bi bi-chat-text me-1"></i>@q.TextAnswerCount پاسخ متنی</p>
+                    }
+                </div>
+            </div>
+        }
+    }
+}
